@@ -2,6 +2,7 @@
 //!
 //! Given an RA-TLS certificate and the measurements a V-PROGRAM message
 //! publishes, decide whether the peer is the enclave that message describes.
+//! A bare SEV-SNP report, outside any certificate, is verified by [`raw`].
 //! Deliberately free of network and TLS: the host language fetches the
 //! message, the AMD certificates and the certificate itself, so this crate
 //! compiles to `wasm32-unknown-unknown` and can be audited on its own.
@@ -11,7 +12,10 @@ use serde::{Deserialize, Serialize};
 pub mod aleph;
 pub mod binding;
 pub mod chain;
+pub mod raw;
 pub mod report;
+
+pub use raw::{check_raw_tcb, raw_report_facts, raw_vcek_url, verify_raw_report, ReportFacts, Tcb};
 
 /// OID of the X.509 extension the guest agent puts its attestation in.
 pub const ATTESTATION_OID: &str = "1.3.6.1.4.1.60000.1.1";
@@ -33,6 +37,13 @@ pub enum VerifyError {
     UnsupportedTeeType(String),
     ShortReport {
         len: usize,
+    },
+    /// A bare report must be exactly one firmware report.
+    ReportLength {
+        len: usize,
+    },
+    UnsupportedReportVersion {
+        version: u32,
     },
     /// The peer is a measured enclave, but not one this release published.
     MeasurementMismatch {
@@ -74,6 +85,14 @@ impl core::fmt::Display for VerifyError {
             Self::MalformedExtension(e) => write!(f, "attestation extension is malformed: {e}"),
             Self::UnsupportedTeeType(t) => write!(f, "unsupported TEE type: {t}"),
             Self::ShortReport { len } => write!(f, "attestation report too short: {len} bytes"),
+            Self::ReportLength { len } => write!(
+                f,
+                "attestation report is {len} bytes, expected {}",
+                raw::REPORT_LEN
+            ),
+            Self::UnsupportedReportVersion { version } => {
+                write!(f, "unsupported attestation report version {version}")
+            }
             Self::MeasurementMismatch { got } => {
                 write!(
                     f,
