@@ -96,8 +96,10 @@ pub fn vcek_url(report: &AttestationReport) -> Result<String, VerifyError> {
 }
 
 /// AMD endorses this report: ARK self-signs, signs the ASK, which signs the
-/// caller-supplied VCEK, which signs the report body.
+/// caller-supplied VCEK, which signs the report body, and the VCEK is the one
+/// AMD issued for the chip and TCB the report claims.
 pub fn verify_report(report: &AttestationReport, vcek_der: &[u8]) -> Result<(), VerifyError> {
+    check_vcek_binding(report, vcek_der)?;
     let vek = Certificate::from_der(vcek_der).map_err(|e| VerifyError::Chain(e.to_string()))?;
     let chain = Chain {
         ca: product(report)?.roots()?,
@@ -106,6 +108,80 @@ pub fn verify_report(report: &AttestationReport, vcek_der: &[u8]) -> Result<(), 
     (&chain, report)
         .verify()
         .map_err(|e| VerifyError::Chain(e.to_string()))
+}
+
+/// VCEK extension OIDs (AMD "Versioned Chip Endorsement Key Certificate"
+/// spec): one SPL per TCB component, and the chip's hardware ID.
+const OID_BL_SPL: &str = "1.3.6.1.4.1.3704.1.3.1";
+const OID_TEE_SPL: &str = "1.3.6.1.4.1.3704.1.3.2";
+const OID_SNP_SPL: &str = "1.3.6.1.4.1.3704.1.3.3";
+const OID_UCODE_SPL: &str = "1.3.6.1.4.1.3704.1.3.8";
+const OID_FMC_SPL: &str = "1.3.6.1.4.1.3704.1.3.9";
+const OID_HWID: &str = "1.3.6.1.4.1.3704.1.4";
+
+/// The VCEK was issued for the chip and the TCB the report claims.
+///
+/// A VCEK key signs whatever report bytes it is given, so the signature alone
+/// does not stop the holder of an old-TCB VCEK key from claiming a newer TCB or
+/// another chip. Every SPL must equal the matching `reported_tcb` component and
+/// hwID must equal `chip_id`; a missing extension fails.
+pub fn check_vcek_binding(report: &AttestationReport, vcek_der: &[u8]) -> Result<(), VerifyError> {
+    let mismatch = |what: &str| VerifyError::Chain(format!("VCEK was not issued for this {what}"));
+    let (_, cert) = x509_parser::parse_x509_certificate(vcek_der)
+        .map_err(|e| VerifyError::Chain(format!("VCEK does not parse: {e}")))?;
+    let ext = |oid: &str| -> Result<&[u8], VerifyError> {
+        cert.extensions()
+            .iter()
+            .find(|e| e.oid.to_id_string() == oid)
+            .map(|e| e.value)
+            .ok_or_else(|| VerifyError::Chain(format!("VCEK lacks extension {oid}")))
+    };
+    let spl = |oid: &str| -> Result<u8, VerifyError> {
+        let (rest, int) = x509_parser::der_parser::der::parse_der_integer(ext(oid)?)
+            .map_err(|_| VerifyError::Chain(format!("VCEK extension {oid} is not an integer")))?;
+        let value = int
+            .as_u32()
+            .ok()
+            .filter(|_| rest.is_empty())
+            .and_then(|v| u8::try_from(v).ok())
+            .ok_or_else(|| VerifyError::Chain(format!("VCEK extension {oid} is out of range")))?;
+        Ok(value)
+    };
+
+    let tcb = &report.reported_tcb;
+    if spl(OID_BL_SPL)? != tcb.bootloader
+        || spl(OID_TEE_SPL)? != tcb.tee
+        || spl(OID_SNP_SPL)? != tcb.snp
+        || spl(OID_UCODE_SPL)? != tcb.microcode
+    {
+        return Err(mismatch("TCB"));
+    }
+
+    // Turin and later derive the VCEK from an FMC SPL too, and identify the
+    // chip by 8 bytes; CHIP_ID carries them followed by zeros.
+    let hwid_len = match product(report)? {
+        Product::Milan | Product::Genoa => 64,
+        Product::Turin => {
+            let fmc = tcb.fmc.ok_or_else(|| mismatch("TCB"))?;
+            if spl(OID_FMC_SPL)? != fmc {
+                return Err(mismatch("TCB"));
+            }
+            8
+        }
+    };
+    let raw = ext(OID_HWID)?;
+    // hwID is the bare bytes in AMD's certificates; accept a DER OCTET STRING
+    // wrapping of the same length too.
+    let hwid = match raw.len() {
+        n if n == hwid_len => raw,
+        n if n == hwid_len + 2 && raw[0] == 0x04 && usize::from(raw[1]) == hwid_len => &raw[2..],
+        _ => return Err(mismatch("chip")),
+    };
+    let (chip, rest) = report.chip_id.split_at(hwid_len);
+    if hwid != chip || rest.iter().any(|b| *b != 0) {
+        return Err(mismatch("chip"));
+    }
+    Ok(())
 }
 
 /// The guest must not be debuggable: with DEBUG_ALLOWED the host can read and

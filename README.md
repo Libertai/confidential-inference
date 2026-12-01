@@ -22,7 +22,8 @@ certificate's public key.
 
 So during the TLS handshake a client checks four things:
 
-1. AMD signed the report (ARK → ASK → VCEK → report).
+1. AMD signed the report (ARK → ASK → VCEK → report), with the VCEK AMD
+   issued for the chip and firmware version the report names.
 2. The report is bound to the key the server is actually using. Without this,
    someone could relay a real enclave's report in front of their own key.
 3. The launch measurement is one this deployment published. That is what ties
