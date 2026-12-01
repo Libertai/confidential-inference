@@ -162,3 +162,44 @@ fn a_firmware_floor_above_the_platform_is_refused() {
         Err(VerifyError::TcbTooOld { .. })
     ));
 }
+
+#[test]
+fn the_live_vcek_is_bound_to_the_reported_chip_and_tcb() {
+    let att = attestation_from_cert(CERT).expect("live cert carries a report");
+    let mut report = chain::parse_report(&att.data).expect("report parses");
+    chain::check_vcek_binding(&report, VCEK).expect("VCEK issued for this chip and TCB");
+    report.reported_tcb.microcode += 1;
+    assert!(matches!(
+        chain::check_vcek_binding(&report, VCEK),
+        Err(VerifyError::Chain(_))
+    ));
+}
+
+/// AMD's VCEK for the same chip at microcode SPL 87: genuine, but issued for an
+/// older TCB than the report claims, so its key is not the one that may sign it.
+const OLDER_TCB_VCEK: &[u8] = include_bytes!("fixtures/vcek-older-tcb.der");
+
+#[test]
+fn a_vcek_for_an_older_tcb_is_refused() {
+    let att = attestation_from_cert(CERT).expect("live cert carries a report");
+    let report = chain::parse_report(&att.data).expect("report parses");
+    match chain::check_vcek_binding(&report, OLDER_TCB_VCEK) {
+        Err(VerifyError::Chain(e)) => assert!(e.contains("TCB"), "{e}"),
+        other => panic!("expected a TCB mismatch, got {other:?}"),
+    }
+    assert!(matches!(
+        chain::verify_report(&report, OLDER_TCB_VCEK),
+        Err(VerifyError::Chain(_))
+    ));
+}
+
+#[test]
+fn a_report_claiming_another_chip_is_refused() {
+    let att = attestation_from_cert(CERT).expect("live cert carries a report");
+    let mut report = chain::parse_report(&att.data).expect("report parses");
+    report.chip_id[0] ^= 1;
+    match chain::check_vcek_binding(&report, VCEK) {
+        Err(VerifyError::Chain(e)) => assert!(e.contains("chip"), "{e}"),
+        other => panic!("expected a chip mismatch, got {other:?}"),
+    }
+}
