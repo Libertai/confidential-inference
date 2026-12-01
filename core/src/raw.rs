@@ -103,12 +103,26 @@ pub fn raw_report_facts(report: &[u8]) -> Result<ReportFacts, VerifyError> {
     facts(report, &parse_raw_report(report)?)
 }
 
-/// AMD endorses this bare report (ARK → ASK → VCEK → report) and the guest is
-/// not debuggable. Returns what the report states.
+/// AMD endorses this bare report and the guest is not debuggable. Returns what
+/// the report states.
 ///
-/// Still the caller's: that `measurement` is one the V-PROGRAM message
-/// publishes, that `report_data` commits to what the guest was meant to bind,
-/// and that `reported_tcb` meets a firmware floor ([`check_raw_tcb`]).
+/// Verified here: exactly one report of version 2 to 5 with zero reserved
+/// bytes, ARK → ASK → VCEK → report, a VCEK issued for the report's chip and
+/// `reported_tcb`, and a policy without DEBUG. `vcek_der` comes from
+/// [`raw_vcek_url`]; fetching and caching it is the caller's.
+///
+/// A valid signature only says that *some* SEV-SNP guest produced the bytes.
+/// Still the caller's:
+/// - `measurement` is one the V-PROGRAM message publishes
+///   (`verification.measurements[].registers.launch`, any `vcpu_type`), read
+///   from a message whose hash was checked, not from the party being verified;
+/// - `report_data` commits to what the guest was meant to bind (a key, an
+///   address, a nonce): the guest fills it freely, so without this a genuine
+///   report can be replayed by anyone who saw it;
+/// - `reported_tcb` meets a firmware floor ([`check_raw_tcb`]), raised with
+///   each AMD SEV firmware advisory;
+/// - `vmpl == 0` when the report must come from the guest kernel rather than a
+///   less privileged level under an SVSM.
 pub fn verify_raw_report(report: &[u8], vcek_der: &[u8]) -> Result<ReportFacts, VerifyError> {
     let r = parse_raw_report(report)?;
     chain::verify_report(&r, vcek_der)?;

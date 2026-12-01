@@ -134,15 +134,27 @@ def verify_raw_report(
     tcb_floor: Optional[TcbFloor] = None,
     client: Optional[httpx.Client] = None,
 ) -> Dict[str, Any]:
-    """Establish that a bare 1184-byte SNP report was signed by AMD for a guest
-    that is not debuggable, and that its platform meets ``tcb_floor``. Returns
-    the report's facts.
+    """Establish that a bare 1184-byte SNP report was signed by AMD, with the
+    VCEK issued for its chip and TCB, for a guest that is not debuggable, and
+    that its platform meets ``tcb_floor``. Returns the report's facts as a dict:
+    ``version``, ``product``, ``measurement``, ``report_data``, ``host_data``,
+    ``vmpl``, ``policy`` (an int), ``debug_allowed``, ``smt_allowed``,
+    ``chip_id``, ``reported_tcb``, ``launch_tcb``. Raises ``AttestationError``.
 
     The VCEK is fetched from AMD (and cached) unless ``vcek`` is given.
 
-    Still the caller's to check: that ``measurement`` is one the V-PROGRAM
-    message publishes, and that ``report_data`` commits to what the guest was
-    meant to bind.
+    A valid signature only says that *some* SEV-SNP guest produced the bytes.
+    Still the caller's to check:
+
+    - ``measurement`` is one the V-PROGRAM message publishes
+      (``verification.measurements[].registers.launch``), read from a message
+      whose hash was checked;
+    - ``report_data`` commits to what the guest was meant to bind (a key, an
+      address, a nonce), or a genuine report can be replayed;
+    - a firmware floor, via ``tcb_floor`` (``fmc`` applies to Turin only);
+    - ``vmpl == 0`` when the report must come from the guest kernel.
+
+    ``raw_report_facts`` decodes the same dict without verifying anything.
     """
     if vcek is None:
         vcek = _load_vcek(raw_vcek_url(report), client or new_client())

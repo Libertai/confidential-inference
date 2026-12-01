@@ -39,6 +39,9 @@ that message is named by a manifest signed by LibertAI. The address and port
 come from a scheduler the client does not trust: point it at the wrong machine
 and attestation just fails.
 
+The core and both clients can also verify a bare SNP report outside any
+certificate (`verify_raw_report` / `verifyRawReport`).
+
 ## What's here
 
 | | |
