@@ -31,6 +31,7 @@ pub struct EmbeddedAttestation {
 }
 
 #[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum VerifyError {
     NoAttestationExtension,
     MalformedExtension(String),
