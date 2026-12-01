@@ -10,9 +10,9 @@ import os from "node:os";
 import path from "node:path";
 
 import * as wasm from "./wasm.js";
-import type { ReportFacts } from "./wasm.js";
+import type { RawReportFacts, ReportFacts, Tcb } from "./wasm.js";
 
-export type { ReportFacts };
+export type { RawReportFacts, ReportFacts, Tcb };
 
 export interface TcbFloor {
   bootloader: number;
@@ -131,6 +131,63 @@ export async function verifyCertificate(
       wasm.checkTcb(certDer, f.bootloader, f.tee, f.snp, f.microcode);
     }
     return matched;
+  } catch (e) {
+    throw new AttestationError((e as Error).message);
+  }
+}
+
+/**
+ * UNVERIFIED: decode a bare 1184-byte SNP report without checking who signed
+ * it. Use `verifyRawReport` before trusting any field.
+ */
+export function rawReportFacts(report: Uint8Array): RawReportFacts {
+  try {
+    return wasm.rawReportFacts(report);
+  } catch (e) {
+    throw new AttestationError((e as Error).message);
+  }
+}
+
+/** The AMD KDS URL of the VCEK that signed a bare report. */
+export function rawVcekUrl(report: Uint8Array): string {
+  try {
+    return wasm.rawVcekUrl(report);
+  } catch (e) {
+    throw new AttestationError((e as Error).message);
+  }
+}
+
+export interface RawVerifyOptions {
+  /** The VCEK to verify against; fetched from AMD (and cached) when absent. */
+  vcek?: Uint8Array;
+  /** Reject platforms below this firmware level. */
+  tcbFloor?: TcbFloor;
+  cache?: VcekCache;
+  signal?: AbortSignal;
+}
+
+/**
+ * Establish that a bare 1184-byte SNP report was signed by AMD for a guest
+ * that is not debuggable, and that its platform meets `tcbFloor`. Returns the
+ * report's facts.
+ *
+ * Still the caller's to check: that `measurement` is one the V-PROGRAM message
+ * publishes, and that `reportData` commits to what the guest was meant to bind.
+ */
+export async function verifyRawReport(
+  report: Uint8Array,
+  opts: RawVerifyOptions = {},
+): Promise<RawReportFacts> {
+  const vcek =
+    opts.vcek ??
+    (await loadVcek(rawVcekUrl(report), opts.cache ?? defaultVcekCache, opts.signal));
+  try {
+    const facts = wasm.verifyRawReport(report, vcek);
+    if (opts.tcbFloor) {
+      const f = opts.tcbFloor;
+      wasm.checkRawTcb(report, f.bootloader, f.tee, f.snp, f.microcode);
+    }
+    return facts;
   } catch (e) {
     throw new AttestationError((e as Error).message);
   }

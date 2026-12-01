@@ -14,7 +14,33 @@ export interface ReportFacts {
   reportData: string;
   debugAllowed: boolean;
   smtAllowed: boolean;
-  reportedTcb: { bootloader: number; tee: number; snp: number; microcode: number };
+  reportedTcb: Tcb;
+}
+
+export interface Tcb {
+  bootloader: number;
+  tee: number;
+  snp: number;
+  microcode: number;
+  /** Turin and later only. */
+  fmc?: number;
+}
+
+/** What a bare SNP report states. Hex fields are lowercase. */
+export interface RawReportFacts {
+  version: number;
+  product: string;
+  measurement: string;
+  reportData: string;
+  hostData: string;
+  vmpl: number;
+  /** The 64-bit guest policy, hex: a JS number cannot hold every u64. */
+  policy: string;
+  debugAllowed: boolean;
+  smtAllowed: boolean;
+  chipId: string;
+  reportedTcb: Tcb;
+  launchTcb: Tcb;
 }
 
 interface Core {
@@ -23,8 +49,22 @@ interface Core {
   checkTcb(cert: Uint8Array, bl: number, tee: number, snp: number, ucode: number): void;
   reportFacts(cert: Uint8Array): ReportFacts;
   verifyAlephMessage(messageJson: string, sender?: string): string;
+  verifyRawReport(report: Uint8Array, vcek: Uint8Array): RawReportFacts;
+  rawReportFacts(report: Uint8Array): RawReportFacts;
+  rawVcekUrl(report: Uint8Array): string;
+  checkRawTcb(report: Uint8Array, bl: number, tee: number, snp: number, ucode: number): void;
 }
 
 const core = require("../vendor/node/cic.js") as Core;
 
-export const { verify, vcekUrl, checkTcb, reportFacts, verifyAlephMessage } = core;
+export const {
+  verify,
+  vcekUrl,
+  checkTcb,
+  reportFacts,
+  verifyAlephMessage,
+  verifyRawReport,
+  rawReportFacts,
+  rawVcekUrl,
+  checkRawTcb,
+} = core;
