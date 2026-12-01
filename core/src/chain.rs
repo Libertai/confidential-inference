@@ -10,7 +10,7 @@
 
 use sev::certs::snp::{builtin, ca, Certificate, Chain, Verifiable};
 use sev::firmware::guest::AttestationReport;
-use sev::parser::Decoder;
+use sev::parser::{ByteParser, Decoder};
 
 use crate::VerifyError;
 
@@ -45,11 +45,33 @@ impl Product {
     }
 }
 
+/// Size of a firmware attestation report, every version.
+pub const REPORT_LEN: usize = 1184;
+
+/// The report signature covers bytes 0..0x2A0.
+const SIGNED_LEN: usize = 0x2A0;
+
 /// Decode the 1184-byte firmware report.
+///
+/// The signature is checked over the decoded report re-encoded, which zeroes
+/// reserved bytes, so a report whose signed bytes do not round-trip is refused:
+/// otherwise the bytes a caller reads would not be the bytes AMD signed.
 pub fn parse_report(report: &[u8]) -> Result<AttestationReport, VerifyError> {
+    if report.len() < REPORT_LEN {
+        return Err(VerifyError::ShortReport { len: report.len() });
+    }
     let mut cursor = std::io::Cursor::new(report);
-    AttestationReport::decode(&mut cursor, ())
-        .map_err(|_| VerifyError::ShortReport { len: report.len() })
+    let parsed = AttestationReport::decode(&mut cursor, ())
+        .map_err(|e| VerifyError::MalformedReport(e.to_string()))?;
+    let encoded = parsed
+        .to_bytes()
+        .map_err(|e| VerifyError::MalformedReport(e.to_string()))?;
+    if encoded[..SIGNED_LEN] != report[..SIGNED_LEN] {
+        return Err(VerifyError::MalformedReport(
+            "reserved bytes are not zero".into(),
+        ));
+    }
+    Ok(parsed)
 }
 
 /// Which EPYC signed this report. Version 3 reports carry CPUID directly;

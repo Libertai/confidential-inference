@@ -45,6 +45,9 @@ pub enum VerifyError {
     UnsupportedReportVersion {
         version: u32,
     },
+    /// The bytes do not decode to a report, or carry non-zero reserved bytes
+    /// the signature check would not see.
+    MalformedReport(String),
     /// The peer is a measured enclave, but not one this release published.
     MeasurementMismatch {
         got: String,
@@ -90,6 +93,7 @@ impl core::fmt::Display for VerifyError {
                 "attestation report is {len} bytes, expected {}",
                 raw::REPORT_LEN
             ),
+            Self::MalformedReport(e) => write!(f, "malformed attestation report: {e}"),
             Self::UnsupportedReportVersion { version } => {
                 write!(f, "unsupported attestation report version {version}")
             }

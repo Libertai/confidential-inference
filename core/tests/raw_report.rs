@@ -153,3 +153,34 @@ fn a_claimed_tcb_the_vcek_was_not_issued_for_is_refused() {
         Err(VerifyError::Chain(_))
     ));
 }
+
+#[test]
+fn a_flipped_policy_or_reported_tcb_breaks_the_amd_signature() {
+    // POLICY.ABI_MINOR at 0x08 and REPORTED_TCB.BOOT_LOADER at 0x180.
+    for offset in [0x08, 0x180] {
+        let mut forged = REPORT.to_vec();
+        forged[offset] ^= 1;
+        assert!(
+            matches!(verify_raw_report(&forged, VCEK), Err(VerifyError::Chain(_))),
+            "offset {offset:#x}"
+        );
+    }
+}
+
+#[test]
+fn non_zero_reserved_bytes_are_refused() {
+    // Reserved bytes 2..6 of CURRENT_TCB, REPORTED_TCB, COMMITTED_TCB and
+    // LAUNCH_TCB on Genoa, and the reserved word before REPORT_DATA.
+    for offset in [0x38 + 2, 0x180 + 5, 0x1E0 + 3, 0x1F0 + 4, 0x4C] {
+        let mut r = REPORT.to_vec();
+        r[offset] = 1;
+        assert!(
+            matches!(raw_report_facts(&r), Err(VerifyError::MalformedReport(_))),
+            "offset {offset:#x}"
+        );
+        assert!(matches!(
+            verify_raw_report(&r, VCEK),
+            Err(VerifyError::MalformedReport(_))
+        ));
+    }
+}
