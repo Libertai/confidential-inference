@@ -1,6 +1,6 @@
 [package]
 name = "confidential-inference-core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 description = "Verification core for LibertAI confidential inference: RA-TLS attestation of Aleph V-PROGRAMs. No network, no TLS — compiles to wasm32."
