@@ -22,9 +22,15 @@ export {
 } from "./manifest.js";
 export {
   AttestationError,
+  rawReportFacts,
+  rawVcekUrl,
   reportFacts,
   verifyCertificate,
+  verifyRawReport,
+  type RawReportFacts,
+  type RawVerifyOptions,
   type ReportFacts,
+  type Tcb,
   type TcbFloor,
   type VcekCache,
 } from "./verify.js";
