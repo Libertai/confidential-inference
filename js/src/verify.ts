@@ -178,12 +178,22 @@ export interface RawVerifyOptions {
 }
 
 /**
- * Establish that a bare 1184-byte SNP report was signed by AMD for a guest
- * that is not debuggable, and that its platform meets `tcbFloor`. Returns the
- * report's facts.
+ * Establish that a bare 1184-byte SNP report was signed by AMD, with the VCEK
+ * issued for its chip and TCB, for a guest that is not debuggable, and that its
+ * platform meets `tcbFloor`. Resolves to the report's facts; `policy` is an
+ * unpadded hex string. Rejects with `AttestationError`.
  *
- * Still the caller's to check: that `measurement` is one the V-PROGRAM message
- * publishes, and that `reportData` commits to what the guest was meant to bind.
+ * The VCEK is fetched from AMD (and cached) unless `vcek` is given.
+ *
+ * A valid signature only says that *some* SEV-SNP guest produced the bytes.
+ * Still the caller's to check:
+ * - `measurement` is one the V-PROGRAM message publishes
+ *   (`verification.measurements[].registers.launch`), read from a message whose
+ *   hash was checked;
+ * - `reportData` commits to what the guest was meant to bind (a key, an
+ *   address, a nonce), or a genuine report can be replayed;
+ * - a firmware floor, via `tcbFloor` (`fmc` applies to Turin only);
+ * - `vmpl === 0` when the report must come from the guest kernel.
  */
 export async function verifyRawReport(
   report: Uint8Array,
