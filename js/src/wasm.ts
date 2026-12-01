@@ -46,13 +46,27 @@ export interface RawReportFacts {
 interface Core {
   verify(cert: Uint8Array, vcek: Uint8Array, expected: string[]): string;
   vcekUrl(cert: Uint8Array): string;
-  checkTcb(cert: Uint8Array, bl: number, tee: number, snp: number, ucode: number): void;
+  checkTcb(
+    cert: Uint8Array,
+    bl: number,
+    tee: number,
+    snp: number,
+    ucode: number,
+    fmc?: number,
+  ): void;
   reportFacts(cert: Uint8Array): ReportFacts;
   verifyAlephMessage(messageJson: string, sender?: string): string;
   verifyRawReport(report: Uint8Array, vcek: Uint8Array): RawReportFacts;
   rawReportFacts(report: Uint8Array): RawReportFacts;
   rawVcekUrl(report: Uint8Array): string;
-  checkRawTcb(report: Uint8Array, bl: number, tee: number, snp: number, ucode: number): void;
+  checkRawTcb(
+    report: Uint8Array,
+    bl: number,
+    tee: number,
+    snp: number,
+    ucode: number,
+    fmc?: number,
+  ): void;
 }
 
 const core = require("../vendor/node/cic.js") as Core;

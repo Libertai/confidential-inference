@@ -36,7 +36,15 @@ fn verify(cert_der: &[u8], vcek_der: &[u8], expected: Vec<String>) -> PyResult<S
 
 /// Reject a platform whose firmware is older than the caller requires.
 #[pyfunction]
-fn check_tcb(cert_der: &[u8], bootloader: u8, tee: u8, snp: u8, microcode: u8) -> PyResult<()> {
+#[pyo3(signature = (cert_der, bootloader, tee, snp, microcode, fmc=None))]
+fn check_tcb(
+    cert_der: &[u8],
+    bootloader: u8,
+    tee: u8,
+    snp: u8,
+    microcode: u8,
+    fmc: Option<u8>,
+) -> PyResult<()> {
     let att = core::attestation_from_cert(cert_der).map_err(attestation_err)?;
     let report = core::chain::parse_report(&att.data).map_err(attestation_err)?;
     core::chain::check_tcb(
@@ -46,6 +54,7 @@ fn check_tcb(cert_der: &[u8], bootloader: u8, tee: u8, snp: u8, microcode: u8) -
             tee,
             snp,
             microcode,
+            fmc,
         },
     )
     .map_err(attestation_err)
@@ -128,7 +137,15 @@ fn raw_vcek_url(report: &[u8]) -> PyResult<String> {
 /// Reject a bare report from a platform whose firmware is older than the
 /// caller requires.
 #[pyfunction]
-fn check_raw_tcb(report: &[u8], bootloader: u8, tee: u8, snp: u8, microcode: u8) -> PyResult<()> {
+#[pyo3(signature = (report, bootloader, tee, snp, microcode, fmc=None))]
+fn check_raw_tcb(
+    report: &[u8],
+    bootloader: u8,
+    tee: u8,
+    snp: u8,
+    microcode: u8,
+    fmc: Option<u8>,
+) -> PyResult<()> {
     core::check_raw_tcb(
         report,
         core::chain::TcbFloor {
@@ -136,6 +153,7 @@ fn check_raw_tcb(report: &[u8], bootloader: u8, tee: u8, snp: u8, microcode: u8)
             tee,
             snp,
             microcode,
+            fmc,
         },
     )
     .map_err(attestation_err)

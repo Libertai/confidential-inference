@@ -120,6 +120,7 @@ pub fn check_tcb(
     tee: u8,
     snp: u8,
     microcode: u8,
+    fmc: Option<u8>,
 ) -> Result<(), JsError> {
     let att = core::attestation_from_cert(cert_der).map_err(js_err)?;
     let report = core::chain::parse_report(&att.data).map_err(js_err)?;
@@ -130,6 +131,7 @@ pub fn check_tcb(
             tee,
             snp,
             microcode,
+            fmc,
         },
     )
     .map_err(js_err)
@@ -191,6 +193,7 @@ pub fn check_raw_tcb(
     tee: u8,
     snp: u8,
     microcode: u8,
+    fmc: Option<u8>,
 ) -> Result<(), JsError> {
     core::check_raw_tcb(
         report,
@@ -199,6 +202,7 @@ pub fn check_raw_tcb(
             tee,
             snp,
             microcode,
+            fmc,
         },
     )
     .map_err(js_err)

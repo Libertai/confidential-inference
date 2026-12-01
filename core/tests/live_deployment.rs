@@ -154,6 +154,7 @@ fn a_firmware_floor_above_the_platform_is_refused() {
         tee: 0,
         snp: 28,
         microcode: 88,
+        fmc: None,
     };
     chain::check_tcb(&report, current).expect("the host meets its own TCB");
     let future = chain::TcbFloor { snp: 29, ..current };

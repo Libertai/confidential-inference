@@ -19,6 +19,8 @@ export interface TcbFloor {
   tee: number;
   snp: number;
   microcode: number;
+  /** FMC firmware, which only Turin and later have; ignored on other CPUs. */
+  fmc?: number;
 }
 
 export class AttestationError extends Error {}
@@ -128,7 +130,7 @@ export async function verifyCertificate(
     const matched = wasm.verify(certDer, vcek, opts.measurements);
     if (opts.tcbFloor) {
       const f = opts.tcbFloor;
-      wasm.checkTcb(certDer, f.bootloader, f.tee, f.snp, f.microcode);
+      wasm.checkTcb(certDer, f.bootloader, f.tee, f.snp, f.microcode, f.fmc);
     }
     return matched;
   } catch (e) {
@@ -185,7 +187,7 @@ export async function verifyRawReport(
     const facts = wasm.verifyRawReport(report, vcek);
     if (opts.tcbFloor) {
       const f = opts.tcbFloor;
-      wasm.checkRawTcb(report, f.bootloader, f.tee, f.snp, f.microcode);
+      wasm.checkRawTcb(report, f.bootloader, f.tee, f.snp, f.microcode, f.fmc);
     }
     return facts;
   } catch (e) {
