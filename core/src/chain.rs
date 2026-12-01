@@ -228,6 +228,9 @@ pub struct TcbFloor {
     pub tee: u8,
     pub snp: u8,
     pub microcode: u8,
+    /// FMC firmware, which only Turin and later have: ignored for reports
+    /// without an FMC component.
+    pub fmc: Option<u8>,
 }
 
 /// The platform is at or above the caller's firmware floor.
@@ -249,6 +252,11 @@ pub fn check_tcb(report: &AttestationReport, floor: TcbFloor) -> Result<(), Veri
     }
     if tcb.microcode < floor.microcode {
         return Err(below("microcode", tcb.microcode, floor.microcode));
+    }
+    if let (Some(got), Some(want)) = (tcb.fmc, floor.fmc) {
+        if got < want {
+            return Err(below("fmc", got, want));
+        }
     }
     Ok(())
 }

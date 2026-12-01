@@ -120,8 +120,18 @@ fn a_firmware_floor_above_the_platform_is_refused() {
         tee: 0,
         snp: 23,
         microcode: 21,
+        fmc: None,
     };
     check_raw_tcb(REPORT, current).expect("the host meets its own TCB");
+    // Genoa has no FMC component, so an FMC floor does not apply.
+    check_raw_tcb(
+        REPORT,
+        chain::TcbFloor {
+            fmc: Some(u8::MAX),
+            ..current
+        },
+    )
+    .expect("FMC floor is ignored without an FMC");
     assert!(matches!(
         check_raw_tcb(REPORT, chain::TcbFloor { snp: 24, ..current }),
         Err(VerifyError::TcbTooOld { .. })

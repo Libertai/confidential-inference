@@ -57,6 +57,8 @@ class TcbFloor:
     tee: int
     snp: int
     microcode: int
+    #: FMC firmware, which only Turin and later have; ignored on other CPUs.
+    fmc: Optional[int] = None
 
 
 def vcek_cache_dir() -> str:
@@ -118,6 +120,7 @@ def verify_certificate(
             tcb_floor.tee,
             tcb_floor.snp,
             tcb_floor.microcode,
+            tcb_floor.fmc,
         )
     return matched
 
@@ -149,5 +152,6 @@ def verify_raw_report(
             tcb_floor.tee,
             tcb_floor.snp,
             tcb_floor.microcode,
+            tcb_floor.fmc,
         )
     return facts
