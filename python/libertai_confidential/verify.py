@@ -11,18 +11,31 @@ import os
 import tempfile
 import time
 from dataclasses import dataclass
-from typing import Optional, Sequence
+from typing import Any, Dict, Optional, Sequence
 
 import httpx
 
-from ._core import AttestationError, check_tcb, report_facts, vcek_url, verify
+from ._core import (
+    AttestationError,
+    check_raw_tcb,
+    check_tcb,
+    raw_report_facts,
+    raw_vcek_url,
+    report_facts,
+    vcek_url,
+    verify,
+)
+from ._core import verify_raw_report as _verify_raw_report
 from ._net import new_client
 
 __all__ = [
     "AttestationError",
     "TcbFloor",
+    "raw_report_facts",
+    "raw_vcek_url",
     "report_facts",
     "verify_certificate",
+    "verify_raw_report",
     "vcek_cache_dir",
 ]
 
@@ -107,3 +120,34 @@ def verify_certificate(
             tcb_floor.microcode,
         )
     return matched
+
+
+def verify_raw_report(
+    report: bytes,
+    *,
+    vcek: Optional[bytes] = None,
+    tcb_floor: Optional[TcbFloor] = None,
+    client: Optional[httpx.Client] = None,
+) -> Dict[str, Any]:
+    """Establish that a bare 1184-byte SNP report was signed by AMD for a guest
+    that is not debuggable, and that its platform meets ``tcb_floor``. Returns
+    the report's facts.
+
+    The VCEK is fetched from AMD (and cached) unless ``vcek`` is given.
+
+    Still the caller's to check: that ``measurement`` is one the V-PROGRAM
+    message publishes, and that ``report_data`` commits to what the guest was
+    meant to bind.
+    """
+    if vcek is None:
+        vcek = _load_vcek(raw_vcek_url(report), client or new_client())
+    facts = _verify_raw_report(report, vcek)
+    if tcb_floor is not None:
+        check_raw_tcb(
+            report,
+            tcb_floor.bootloader,
+            tcb_floor.tee,
+            tcb_floor.snp,
+            tcb_floor.microcode,
+        )
+    return facts

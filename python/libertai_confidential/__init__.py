@@ -25,7 +25,14 @@ from .aleph import DEFAULT_API, fetch_aggregate, fetch_message, verify_message
 from .deployment import DEFAULT_SCHEDULER, Deployment, resolve_deployment
 from .manifest import AGGREGATE_KEY, DEFAULT_PUBLISHER, active_deployments, fetch_manifest
 from .transport import attested_client, attested_ssl_context, client_for
-from .verify import TcbFloor, report_facts, verify_certificate
+from .verify import (
+    TcbFloor,
+    raw_report_facts,
+    raw_vcek_url,
+    report_facts,
+    verify_certificate,
+    verify_raw_report,
+)
 
 __all__ = [
     "AlephError",
@@ -36,10 +43,13 @@ __all__ = [
     "connect",
     "fetch_manifest",
     "fetch_message",
+    "raw_report_facts",
+    "raw_vcek_url",
     "report_facts",
     "resolve_deployment",
     "client_for",
     "verify_certificate",
+    "verify_raw_report",
 ]
 
 
