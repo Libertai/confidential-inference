@@ -10,8 +10,7 @@ use sev::firmware::guest::AttestationReport;
 use crate::chain::{self, Product};
 use crate::VerifyError;
 
-/// Size of a firmware attestation report, every version.
-pub const REPORT_LEN: usize = 1184;
+pub use crate::chain::REPORT_LEN;
 
 /// Report versions this crate can parse and AMD's roots can verify.
 const SUPPORTED_VERSIONS: core::ops::RangeInclusive<u32> = 2..=5;
@@ -63,8 +62,8 @@ pub struct ReportFacts {
 }
 
 /// Decode a bare report, refusing anything that is not exactly one report of a
-/// version this crate understands. `chain::parse_report` alone would accept
-/// trailing bytes.
+/// version this crate understands, with zero reserved bytes.
+/// `chain::parse_report` alone would accept trailing bytes.
 pub fn parse_raw_report(report: &[u8]) -> Result<AttestationReport, VerifyError> {
     if report.len() != REPORT_LEN {
         return Err(VerifyError::ReportLength { len: report.len() });
