@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import tempfile
 import time
 from dataclasses import dataclass
 from typing import Any, Dict, Optional, Sequence
@@ -62,7 +61,10 @@ class TcbFloor:
 
 
 def vcek_cache_dir() -> str:
-    return os.path.join(tempfile.gettempdir(), "libertai-vcek")
+    """Per-user: a VCEK read from a directory others can write to would let them
+    choose which certificate is checked."""
+    base = os.environ.get("XDG_CACHE_HOME") or os.path.join(os.path.expanduser("~"), ".cache")
+    return os.path.join(base, "libertai-vcek")
 
 
 def _cache_path(url: str) -> str:
@@ -86,7 +88,7 @@ def _load_vcek(url: str, client: httpx.Client) -> bytes:
         res = client.get(url)
         if res.status_code == 200:
             try:
-                os.makedirs(os.path.dirname(path), exist_ok=True)
+                os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
                 with open(path, "wb") as f:
                     f.write(res.content)
             except OSError:

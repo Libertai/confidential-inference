@@ -65,7 +65,7 @@ export const defaultVcekCache: VcekCache = {
     memory.set(url, vcek);
     try {
       const file = cachePath(url);
-      await fs.mkdir(path.dirname(file), { recursive: true });
+      await fs.mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
       await fs.writeFile(file, vcek);
     } catch {
       // A read-only or full disk costs a round trip, not correctness.
@@ -73,9 +73,18 @@ export const defaultVcekCache: VcekCache = {
   },
 };
 
+/**
+ * Per-user: a VCEK read from a directory others can write to would let them
+ * choose which certificate is checked.
+ */
+export function vcekCacheDir(): string {
+  const base = process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache");
+  return path.join(base, "libertai-vcek");
+}
+
 function cachePath(url: string): string {
   const name = createHash("sha256").update(url).digest("hex").slice(0, 32);
-  return path.join(os.tmpdir(), "libertai-vcek", `${name}.der`);
+  return path.join(vcekCacheDir(), `${name}.der`);
 }
 
 /** AMD asks for roughly one request per second per address, and says so with a 429. */
